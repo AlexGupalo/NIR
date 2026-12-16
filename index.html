@@ -7,16 +7,12 @@
 <title>ФотоОпрос — выберите лучший кадр</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Ccircle cx='15' cy='15' r='13' fill='none' stroke='%230e7a6a' stroke-width='2.5'/%3E%3Ccircle cx='15' cy='15' r='5.5' fill='%230e7a6a'/%3E%3C/svg%3E">
 <!--
-  КАК ПОДКЛЮЧИТЬ СВОИ ФОТО
-  1. Положите рядом с index.html две папки: folder1/ и folder2/ (имена меняются в CFG ниже или в photos.json).
-  2. Пары собираются по именам: фото_диван_1.jpg + фото_диван_2.jpg, фото_1.png + фото_2.png и т.п.
-  3. GitHub Pages не отдаёт список файлов в папке, поэтому создайте рядом photos.json:
-     { "folder1": ["фото_1.jpg","фото_2.jpg","фото_диван_1.jpg","фото_диван_2.jpg"],
-       "folder2": ["фото_сад_1.jpg","фото_сад_2.jpg"] }
+  КАК ЗАПУСТИТЬ
+  1. Папки folder1/ и folder2/ рядом с index.html. Пары по именам: фото_диван_1.jpg + фото_диван_2.jpg.
+  2. Желательно создать photos.json со списком файлов (пример внизу страницы).
      На *.github.io страница также умеет сама читать папки через GitHub API (публичный репозиторий).
-  4. Результаты — JSON в папке results/, имя файла = дата и время. С токеном GitHub (⚙ на финальном экране)
-     файл создаётся прямо в репозитории; без токена — скачивается на устройство.
-  Если папки не найдены, страница показывает встроенный демо-набор, чтобы всё можно было проверить сразу.
+  3. Приёмник ответов: Google Таблица + Apps Script (код и шаги — в переписке).
+     URL веб-приложения впиши в CFG.receiverUrl ниже. Без приёмника результат просто скачивается файлом.
 -->
 <style>
 :root{
@@ -37,8 +33,6 @@ body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;backgro
 a{color:var(--info)}
 h2:focus{outline:none}
 .serif{font-family:Georgia,"Times New Roman",serif}
-
-/* ── шапка ── */
 .top{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:9px 16px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px}
 .bt{font-family:Georgia,serif;font-size:19px;font-weight:700;line-height:1.1}
@@ -50,13 +44,10 @@ h2:focus{outline:none}
 .iconbtn:hover{color:var(--accent);border-color:var(--accent)}
 .progress{height:3px;background:var(--line)}
 .progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
-
 main{flex:1;display:flex;flex-direction:column}
 .screen{animation:fadein .18s ease}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 .screen-center{flex:1;display:grid;place-items:center;padding:24px 16px}
-
-/* ── опрос ── */
 #screen-survey{padding:10px 16px 6px;display:flex;flex-direction:column;gap:8px}
 .stage{height:75vh;height:75svh;min-height:320px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .card{display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(35,30,20,.06);transition:border-color .15s,box-shadow .15s}
@@ -82,13 +73,11 @@ main{flex:1;display:flex;flex-direction:column}
 .vtag{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:2px 8px;border-radius:999px;flex:none}
 .card.selected .vtag{background:var(--accent-soft);color:var(--accent-ink);border-color:transparent}
 .card.selected .fname{color:var(--accent-ink);font-weight:600}
-
 .navrow{display:flex;align-items:center;gap:12px;padding:4px 0 2px}
 .hint{flex:1;text-align:center;color:var(--muted);font-size:12.5px;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
 .zoomchip{font-family:var(--mono);font-size:12px;background:var(--amber-soft);color:var(--amber);border:1px solid #e8d9bd;padding:2px 9px;border-radius:999px}
 .zoomchip.flash{animation:zflash .35s ease}
 @keyframes zflash{0%{background:#efd9ac}100%{background:var(--amber-soft)}}
-
 .btn{font:inherit;font-weight:600;border-radius:12px;padding:10px 18px;cursor:pointer;border:1px solid transparent;transition:.15s;min-height:44px}
 .btn:active:not(:disabled){transform:translateY(1px)}
 .btn-primary{background:var(--accent);color:#fff;min-width:150px}
@@ -102,8 +91,6 @@ main{flex:1;display:flex;flex-direction:column}
 .btn-ghost:disabled{opacity:.45;cursor:not-allowed}
 .btn.big{padding:12px 22px;font-size:15.5px}
 .btn:focus-visible,.iconbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-
-/* ── панели ── */
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:26px 30px;max-width:640px;width:100%;box-shadow:0 2px 14px rgba(35,30,20,.07)}
 .panel h2{font-size:28px;margin:0 0 8px}
 .panel p{margin:6px 0}
@@ -130,34 +117,23 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
 .statusrow.warn{color:var(--amber)}
 .statusrow.err{color:var(--danger)}
 .statusrow.info{color:var(--info)}
-.ghsettings{margin-top:20px;border-top:1px solid var(--line);padding-top:12px}
-.ghsettings summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--muted)}
-.ghsettings summary:hover{color:var(--accent-ink)}
-.ghsettings .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.ghsettings label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
-.ghsettings input{font:13px var(--mono);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
-.ghsettings input:focus{outline:2px solid var(--accent);outline-offset:1px}
 code{font-family:var(--mono);font-size:12px;background:#efece5;border-radius:5px;padding:1px 5px}
 pre{font-family:var(--mono);font-size:12px;background:#efece5;border-radius:8px;padding:10px;overflow:auto;margin:8px 0}
-
 footer.page{padding:6px 16px 14px;color:var(--muted);font-size:12.5px}
 details.help summary{cursor:pointer}
 details.help summary:hover{color:var(--accent-ink)}
 details.help ol{margin:8px 0 4px;padding-left:20px}
 details.help li{margin:5px 0}
-
 .spin{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:rot 1s linear infinite;margin:0 auto 12px}
 @keyframes rot{to{transform:rotate(360deg)}}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(8px);background:#26221b;color:#f7f4ee;padding:9px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:50;max-width:90vw;text-align:center}
 .toast.on{opacity:1;transform:translateX(-50%)}
-
 @media(max-width:860px){
   .stage{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
   .navrow{display:grid;grid-template-columns:1fr 1fr}
   .hint{grid-column:1/-1;order:3}
   .btn-primary{min-width:0}
   .bs{display:none}
-  .ghsettings .grid{grid-template-columns:1fr}
   .panel{padding:22px 18px}
 }
 @media(hover:none){.hint .mouse{display:none}}
@@ -183,12 +159,10 @@ details.help li{margin:5px 0}
 <div class="progress" role="progressbar" aria-label="Прогресс опроса" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progress"></i></div>
 
 <main>
-  <!-- загрузка -->
   <section id="screen-loading" class="screen screen-center">
     <div style="text-align:center;color:var(--muted)"><div class="spin"></div>Загружаем фотографии…</div>
   </section>
 
-  <!-- опрос -->
   <section id="screen-survey" class="screen" hidden>
     <div class="stage" id="stage">
       <div class="card">
@@ -211,7 +185,6 @@ details.help li{margin:5px 0}
     </div>
   </section>
 
-  <!-- пауза между папками -->
   <section id="screen-interlude" class="screen screen-center" hidden>
     <div class="panel">
       <h2 class="serif" data-focus tabindex="-1">Спасибо!</h2>
@@ -225,43 +198,31 @@ details.help li{margin:5px 0}
     </div>
   </section>
 
-  <!-- финал -->
   <section id="screen-final" class="screen screen-center" hidden>
     <div class="panel">
       <div id="final-form">
         <h2 class="serif" data-focus tabindex="-1">Спасибо за участие!</h2>
-        <p class="muted">Ниже — ваш выбор. Добавьте комментарий, если хочется, и сохраните результат: JSON-файл с датой и временем в имени.</p>
+        <p class="muted">Ниже — ваш выбор. Добавьте комментарий, если хочется, и отправьте результат.</p>
         <div id="summary" class="sumchips"></div>
         <div id="thumbs"></div>
         <label class="lbl" for="comment">Комментарий (необязательно)</label>
         <textarea id="comment" maxlength="2000" placeholder="Впечатления, критерии выбора, замечания к фото…"></textarea>
         <div class="dest small muted" id="dest-note"></div>
-        <div class="row"><button id="btn-save" class="btn btn-primary big">Сохранить результат (JSON)</button></div>
+        <div class="row"><button id="btn-save" class="btn btn-primary big">Отправить результат</button></div>
       </div>
       <div id="final-done" hidden>
-        <h2 class="serif" data-focus tabindex="-1">Результат сохранён — спасибо!</h2>
+        <h2 class="serif" data-focus tabindex="-1">Готово — спасибо!</h2>
         <div class="filechip" id="file-name"></div>
         <div id="save-status"></div>
         <div class="row">
           <button id="btn-copy" class="btn btn-ghost">Скачать копию</button>
-          <button id="btn-retry" class="btn btn-ghost" hidden>Загрузить на GitHub</button>
+          <button id="btn-retry" class="btn btn-ghost" hidden>Отправить ещё раз</button>
           <button id="btn-again" class="btn btn-primary">Пройти ещё раз</button>
         </div>
       </div>
-      <details class="ghsettings" id="gh-details">
-        <summary>⚙ Сохранение прямо в GitHub-репозиторий</summary>
-        <p class="small muted">Статическая страница не может писать в репозиторий без ключа. Укажите fine-grained токен GitHub с правом <b>Contents: Read and write</b> для этого репозитория — он хранится только в вашем браузере (localStorage). Без токена JSON просто скачивается, и его можно положить в папку <code>results/</code> вручную.</p>
-        <div class="grid">
-          <label>Владелец<input id="gh-owner" placeholder="owner" autocomplete="off"></label>
-          <label>Репозиторий<input id="gh-repo" placeholder="repo" autocomplete="off"></label>
-          <label>Папка для JSON<input id="gh-path" placeholder="results" autocomplete="off"></label>
-          <label>Токен<input id="gh-token" type="password" placeholder="github_pat_…" autocomplete="off"></label>
-        </div>
-      </details>
     </div>
   </section>
 
-  <!-- фото не найдены -->
   <section id="screen-empty" class="screen screen-center" hidden>
     <div class="panel">
       <h2 class="serif" data-focus tabindex="-1">Фотографии не найдены</h2>
@@ -273,15 +234,15 @@ details.help li{margin:5px 0}
 
 <footer class="page">
   <details class="help">
-    <summary>Как подключить свои фото и автосохранение на GitHub</summary>
+    <summary>Как подключить свои фото и приёмник ответов</summary>
     <ol>
-      <li>Папки <code>folder1/</code> и <code>folder2/</code> — рядом с <code>index.html</code>. Имена папок можно поменять в <code>CFG</code> в начале кода страницы или задать ключами в <code>photos.json</code>.</li>
-      <li>Пары собираются по именам: <code>фото_диван_1.jpg</code> + <code>фото_диван_2.jpg</code>, <code>фото_1.png</code> + <code>фото_2.png</code>. Порядок пар и сторона каждого фото — случайные. Файлы без пары пропускаются.</li>
-      <li>GitHub Pages не отдаёт список файлов, поэтому создайте рядом <code>photos.json</code>:
+      <li>Папки <code>folder1/</code> и <code>folder2/</code> — рядом с <code>index.html</code>. Имена папок можно поменять в <code>CFG</code> в начале кода или задать ключами в <code>photos.json</code>.</li>
+      <li>Пары по именам: <code>фото_диван_1.jpg</code> + <code>фото_диван_2.jpg</code>. Порядок пар и сторона фото — случайные. Файлы без пары пропускаются.</li>
+      <li>Создайте рядом <code>photos.json</code>:
 <pre>{ "folder1": ["фото_1.jpg","фото_2.jpg","фото_диван_1.jpg","фото_диван_2.jpg"],
   "folder2": ["фото_сад_1.jpg","фото_сад_2.jpg"] }</pre>
-        На <code>*.github.io</code> страница также умеет сама читать папки через GitHub API (публичный репозиторий, без настройки).</li>
-      <li>Результаты: папка <code>results/</code>, имя файла — дата и время создания. С токеном (⚙ на финальном экране) файл создаётся в репозитории автоматически; без токена — скачивается на устройство. Токен можно передать и через адрес: <code>…index.html#token=github_pat_…</code> — он сохранится локально и исчезнет из адреса.</li>
+        На <code>*.github.io</code> страница также умеет сама читать папки через GitHub API (публичный репозиторий).</li>
+      <li>Ответы уходят в Google Таблицу через Apps Script: URL веб-приложения вписывается в <code>CFG.receiverUrl</code>. Если приёмник не настроен или отправка не удалась — JSON скачивается на устройство, ничего не теряется.</li>
     </ol>
   </details>
 </footer>
@@ -293,11 +254,11 @@ details.help li{margin:5px 0}
 'use strict';
 /* ═══════════ настройки ═══════════ */
 const CFG = {
-  folders: ['folder1','folder2'],   // имена папок с фото (можно переопределить в photos.json)
+  folders: ['folder1','folder2'],
   manifest: 'photos.json',
-  resultsDir: 'results',
+  receiverUrl: '',   // ← ВПИШИ СЮДА URL веб-приложения Apps Script (https://script.google.com/macros/s/…/exec)
   zoom: { min:1.25, max:2, step:0.05, def:1.5 },
-  loupeFrac: 0.20                   // диаметр лупы ≈ 20% меньшей стороны экрана
+  loupeFrac: 0.20
 };
 
 /* ═══════════ утилиты ═══════════ */
@@ -310,7 +271,7 @@ async function fetchT(url, opt={}, ms=8000){ const c=new AbortController(); cons
 let toastTimer=0;
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('on'),3200); }
 
-/* ═══════════ демо-фото (SVG-сцены, в каждой паре есть мелкие отличия — удобно проверять лупу) ═══════════ */
+/* ═══════════ демо-фото ═══════════ */
 const rr=(x,y,w,h,f,rx=0,o=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" rx="${rx}" opacity="${o}"/>`;
 const cc=(x,y,r,f,o=1)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" opacity="${o}"/>`;
 const ee=(x,y,rx,ry,f,o=1)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" opacity="${o}"/>`;
@@ -558,7 +519,7 @@ async function loadSource(){
       if(names.length){
         const lists={};
         names.forEach(n=>{ lists[n]=obj[n].filter(x=>typeof x==='string').map(nm=>({name:nm, src:n+'/'+nm.split('/').map(encodeURIComponent).join('/')})); });
-        return {mode:'manifest', names, lists, gh:(detectCands()||[null])[0], note:'Список файлов из photos.json'};
+        return {mode:'manifest', names, lists, note:'Список файлов из photos.json'};
       }
     }
   }catch(e){}
@@ -569,12 +530,12 @@ async function loadSource(){
         const a=await listFolder(c, CFG.folders[0]);
         if(a){
           const b=(await listFolder(c, CFG.folders[1]))||[];
-          return {mode:'github', names:CFG.folders.slice(), lists:{[CFG.folders[0]]:a,[CFG.folders[1]]:b}, gh:c, note:'Папки прочитаны через GitHub API: '+c.owner+'/'+c.repo};
+          return {mode:'github', names:CFG.folders.slice(), lists:{[CFG.folders[0]]:a,[CFG.folders[1]]:b}, note:'Папки прочитаны через GitHub API: '+c.owner+'/'+c.repo};
         }
       }catch(e){}
     }
   }
-  return {mode:'demo', names:CFG.folders.slice(), lists:demoLists(), gh:null, note:'Демо-набор: папки с фото не найдены. Подключите свои — подсказка внизу страницы.'};
+  return {mode:'demo', names:CFG.folders.slice(), lists:demoLists(), note:'Демо-набор: папки с фото не найдены. Подключите свои — подсказка внизу страницы.'};
 }
 function filesToPairs(files){
   const map=new Map();
@@ -603,7 +564,7 @@ function startSession(){
   const names=shuffle(SRC.names).filter(n=>SETS[n] && SETS[n].pairs.length);
   S.saved=null; S.saving=false; S.comment='';
   el.comment.value=''; el.comment.disabled=false;
-  el.btnSave.disabled=false; el.btnSave.textContent='Сохранить результат (JSON)';
+  el.btnSave.disabled=false;
   el.finalDone.hidden=true; el.finalForm.hidden=false;
   S.zoom=CFG.zoom.def; el.zoom.textContent='×'+S.zoom.toFixed(2);
   if(!names.length){ show('empty'); return; }
@@ -690,7 +651,6 @@ function dropCurrentPair(){
   if(!S.rounds.some(r=>r.pairs.length)){ show('empty'); return; }
   if(!rd.pairs.length){
     if(S.r===0 && S.rounds[1]){ S.r=1; S.i=0; showPair(); }
-    else if(S.r===0) openFinal();
     else openFinal();
     return;
   }
@@ -703,7 +663,7 @@ function preloadNext(){
   [1,2].forEach(v=>{ const s=p.files[v].src; if(!preloaded.has(s)){ preloaded.add(s); const im=new Image(); im.src=s; } });
 }
 
-/* ═══════════ лупа (синхронная на обоих фото) ═══════════ */
+/* ═══════════ лупа ═══════════ */
 const L={ d:200, on:false, nx:.5, ny:.5, raf:0 };
 function loupeSize(){
   L.d=Math.max(110, Math.round(CFG.loupeFrac*Math.min(window.innerWidth, window.innerHeight)));
@@ -747,7 +707,7 @@ function showInterlude(){
 function openFinal(){
   buildSummary();
   el.finalForm.hidden=false; el.finalDone.hidden=true;
-  updateDestNote();
+  updateReceiverNote();
   show('final');
 }
 function buildSummary(){
@@ -767,11 +727,13 @@ function buildSummary(){
   el.thumbs.innerHTML=th;
 }
 
-/* ═══════════ сохранение: JSON + GitHub ═══════════ */
+/* ═══════════ результат и отправка ═══════════ */
 function pad(n){ return String(n).padStart(2,'0'); }
 function buildResult(){
   const now=new Date();
-  const stamp=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+'_'+pad(now.getHours())+'-'+pad(now.getMinutes())+'-'+pad(now.getSeconds());
+  const d=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+  const t=pad(now.getHours())+'-'+pad(now.getMinutes())+'-'+pad(now.getSeconds());
+  const filename=d+'_'+t+'.json';
   const rounds=S.rounds.slice(0,S.r+1);
   const answers=[], selected=[];
   rounds.forEach(r=>{
@@ -783,17 +745,14 @@ function buildResult(){
     });
   });
   const payload={
-    survey:'photo-pairs',
-    created_at:now.toISOString(),
-    local_time:stamp.replace('_',' ').replace(/-/g,(m,off)=>off>9?':':'-'),
+    survey:'photo-pairs', filename,
+    created_at:now.toISOString(), local_time:d+' '+t.replace(/-/g,':'),
     source:SRC?SRC.mode:'demo',
     folder_order:rounds.map(r=>r.folder),
-    comment:S.comment,
-    pairs_total:answers.length,
-    selected_photos:selected,
-    answers
+    comment:S.comment, pairs_total:answers.length,
+    selected_photos:selected, answers
   };
-  return {filename:stamp+'.json', json:JSON.stringify(payload,null,2)};
+  return {filename, json:JSON.stringify(payload,null,2), payload};
 }
 function downloadFile(name, text){
   const blob=new Blob([text],{type:'application/json;charset=utf-8'});
@@ -802,130 +761,69 @@ function downloadFile(name, text){
   a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),4000);
 }
-function b64utf8(str){
-  const bytes=new TextEncoder().encode(str);
-  let bin='';
-  for(let i=0;i<bytes.length;i+=0x8000) bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
-  return btoa(bin);
-}
-function readSettings(){
-  return { owner:el.ghOwner.value.trim(), repo:el.ghRepo.value.trim(),
-    path:el.ghPath.value.trim().replace(/^\/+|\/+$/g,'')||CFG.resultsDir, token:el.ghToken.value.trim() };
-}
-async function uploadGitHub(cfg, filename, json){
-  const doPut=async(name)=>{
-    const path=[...cfg.path.split('/').filter(Boolean), name].map(encodeURIComponent).join('/');
-    const url=`https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${path}`;
-    const r=await fetchT(url,{method:'PUT',headers:{Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json','Content-Type':'application/json'},
-      body:JSON.stringify({message:'Результат опроса '+name, content:b64utf8(json)})},15000);
-    return r;
-  };
+async function sendToReceiver(payload){
+  const url=(CFG.receiverUrl||'').trim();
+  if(!url) return {ok:false, msg:'приёмник не настроен'};
   try{
-    let name=filename, r=await doPut(name);
-    if(r.status===409||r.status===422){
-      name=filename.replace(/\.json$/,'-'+Math.random().toString(36).slice(2,5)+'.json');
-      r=await doPut(name);
-    }
-    if(r.ok){
-      const j=await r.json();
-      return {ok:true, name, url:(j.content&&j.content.html_url)||'', path:(j.content&&j.content.path)||cfg.path+'/'+name};
-    }
-    const msg = r.status===401?'токен недействителен или истёк'
-      : r.status===403?'нет права Contents: Write или лимит API'
-      : r.status===404?'репозиторий не найден (проверьте владельца и название)'
-      : 'GitHub вернул ошибку '+r.status;
-    return {ok:false, msg};
-  }catch(e){
-    return {ok:false, msg:'сеть недоступна или запрос прерван'};
-  }
+    // Content-Type не задаём: тело — строка (text/plain), это «простой» запрос без CORS-preflight,
+    // Apps Script такой принимает. Ответ читается после редиректа на googleusercontent.
+    const r=await fetchT(url,{method:'POST', body:JSON.stringify(payload)},20000);
+    if(!r.ok) return {ok:false, msg:'HTTP '+r.status};
+    const j=await r.json().catch(()=>null);
+    if(j && j.ok) return {ok:true};
+    return {ok:false, msg:(j&&j.error)||'неожиданный ответ приёмника'};
+  }catch(e){ return {ok:false, msg:'сеть недоступна или запрос прерван'}; }
 }
 async function saveResults(){
   if(S.saving||S.saved) return;
   S.comment=el.comment.value.trim();
-  S.saving=true; el.btnSave.disabled=true; el.btnSave.textContent='Сохраняем…';
-  let {filename,json}=buildResult();
-  const cfg=readSettings();
-  let upload=null;
-  if(cfg.token && cfg.owner && cfg.repo){
-    upload=await uploadGitHub(cfg,filename,json);
-    if(upload.ok && upload.name) filename=upload.name;
-  }
+  S.saving=true; el.btnSave.disabled=true; el.btnSave.textContent='Отправляем…';
+  const {filename,json,payload}=buildResult();
+  const sent=await sendToReceiver(payload);
   let downloaded=false;
-  if(!upload || !upload.ok){ downloadFile(filename,json); downloaded=true; }
-  S.saved={filename,json,upload,downloaded};
+  if(!sent.ok){ downloadFile(filename,json); downloaded=true; }
+  S.saved={filename,json,payload,sent,downloaded};
   S.saving=false;
   renderDone();
-  toast(upload&&upload.ok?'Файл создан в репозитории ✓':'JSON сохранён');
+  toast(sent.ok?'Ответ отправлен ✓':'Не отправилось — файл скачан');
 }
 function renderDone(){
-  const sv=S.saved;
+  const sv=S.saved, configured=!!(CFG.receiverUrl||'').trim();
   el.finalForm.hidden=true; el.finalDone.hidden=false;
   el.fileName.textContent=sv.filename;
   let rows='';
-  if(sv.upload && sv.upload.ok){
-    rows+='<div class="statusrow ok"><span>✓</span><span>Создан в репозитории: '+(sv.upload.url?'<a href="'+esc(sv.upload.url)+'" target="_blank" rel="noopener">'+esc(sv.upload.path)+'</a>':esc(sv.upload.path))+'</span></div>';
-  }else if(sv.upload){
-    rows+='<div class="statusrow err"><span>⚠</span><span>GitHub: '+esc(sv.upload.msg)+'</span></div>';
-    rows+='<div class="statusrow info"><span>↓</span><span>Файл скачан на устройство — добавьте его в папку <code>'+esc(readSettings().path)+'/</code> репозитория.</span></div>';
+  if(sv.sent.ok){
+    rows+='<div class="statusrow ok"><span>✓</span><span>Ответ отправлен организатору. Спасибо!</span></div>';
+  }else if(configured){
+    rows+='<div class="statusrow err"><span>⚠</span><span>Не отправилось: '+esc(sv.sent.msg)+'</span></div>';
+    rows+='<div class="statusrow info"><span>↓</span><span>Файл скачан на устройство — пришлите его организатору или нажмите «Отправить ещё раз».</span></div>';
   }else{
-    rows+='<div class="statusrow info"><span>↓</span><span>JSON скачан на устройство — положите его в папку <code>'+esc(readSettings().path)+'/</code> репозитория.</span></div>';
-    rows+='<div class="statusrow warn"><span>⚠</span><span>Чтобы файл создавался в репозитории автоматически, укажите токен в настройках ниже и нажмите «Загрузить на GitHub».</span></div>';
+    rows+='<div class="statusrow info"><span>↓</span><span>Приёмник не настроен — JSON скачан на устройство.</span></div>';
   }
   el.saveStatus.innerHTML=rows;
-  el.btnRetry.hidden=!!(sv.upload&&sv.upload.ok);
+  el.btnRetry.hidden=!(configured && !sv.sent.ok);
   const h=el.finalDone.querySelector('[data-focus]'); if(h) h.focus({preventScroll:true});
 }
-async function retryUpload(){
-  if(!S.saved) return;
-  const cfg=readSettings();
-  if(!cfg.token||!cfg.owner||!cfg.repo){
-    el.ghDetails.open=true; toast('Заполните владельца, репозиторий и токен в настройках ниже'); el.ghToken.focus(); return;
-  }
-  el.btnRetry.disabled=true; el.btnRetry.textContent='Загружаем…';
-  const up=await uploadGitHub(cfg,S.saved.filename,S.saved.json);
-  if(up.ok && up.name) S.saved.filename=up.name;
-  S.saved.upload=up;
-  el.btnRetry.disabled=false; el.btnRetry.textContent='Загрузить на GitHub';
+async function retrySend(){
+  if(!S.saved||S.saving) return;
+  S.saving=true; el.btnRetry.disabled=true; el.btnRetry.textContent='Отправляем…';
+  const sent=await sendToReceiver(S.saved.payload);
+  S.saved.sent=sent; S.saving=false;
+  el.btnRetry.disabled=false; el.btnRetry.textContent='Отправить ещё раз';
   renderDone();
-  toast(up.ok?'Загружено на GitHub ✓':'Не удалось: '+up.msg);
+  toast(sent.ok?'Ответ отправлен ✓':'Не отправилось: '+sent.msg);
 }
-function updateDestNote(){
-  const c=readSettings();
-  if(c.token&&c.owner&&c.repo){
+function updateReceiverNote(){
+  const configured=!!(CFG.receiverUrl||'').trim();
+  if(configured){
     el.destNote.className='dest small ok';
-    el.destNote.textContent='Файл будет создан в репозитории '+c.owner+'/'+c.repo+' · '+c.path+'/дата-время.json';
+    el.destNote.textContent='Ответ будет отправлен организатору автоматически.';
+    el.btnSave.textContent='Отправить результат';
   }else{
     el.destNote.className='dest small muted';
-    el.destNote.textContent='Токен GitHub не указан — JSON скачается на устройство; его можно положить в папку '+c.path+'/ репозитория. Автосохранение настраивается ниже (⚙).';
+    el.destNote.textContent='Приёмник не настроен (CFG.receiverUrl) — результат скачается файлом на устройство.';
+    el.btnSave.textContent='Сохранить результат (JSON)';
   }
-}
-function importHash(){
-  try{
-    const h=location.hash.slice(1);
-    if(!h) return;
-    const q=new URLSearchParams(h);
-    let got=false;
-    [['token','phq.gh-token'],['owner','phq.gh-owner'],['repo','phq.gh-repo']].forEach(([k,ls])=>{
-      const v=q.get(k); if(v){ localStorage.setItem(ls,v); got=true; }
-    });
-    if(got){ history.replaceState(null,'',location.pathname+location.search); toast('Настройки GitHub сохранены в этом браузере'); }
-  }catch(e){}
-}
-function prefillSettings(gh){
-  const defs={'gh-owner':gh?gh.owner:'', 'gh-repo':gh?gh.repo:'', 'gh-path':gh?((gh.dir?gh.dir+'/':'')+CFG.resultsDir):CFG.resultsDir, 'gh-token':''};
-  [['gh-owner',el.ghOwner],['gh-repo',el.ghRepo],['gh-path',el.ghPath],['gh-token',el.ghToken]].forEach(([id,input])=>{
-    const st=localStorage.getItem('phq.'+id);
-    input.value = st!==null ? st : defs[id];
-    input.addEventListener('change',()=>{ localStorage.setItem('phq.'+id,input.value.trim()); updateDestNote(); });
-  });
-}
-function setSrcChip(){
-  const map={demo:'демо-набор',manifest:'photos.json',github:'GitHub API'};
-  el.chipSrc.textContent=map[SRC.mode]||SRC.mode;
-  el.chipSrc.classList.toggle('demo',SRC.mode==='demo');
-  let note=SRC.note||'';
-  SRC.names.forEach(n=>{ const s=SETS[n]; if(s) note+='\n'+n+': пар — '+s.pairs.length+(s.skipped?', без пары пропущено файлов — '+s.skipped:''); });
-  el.chipSrc.title=note;
 }
 
 /* ═══════════ привязка событий ═══════════ */
@@ -937,9 +835,7 @@ function bindUI(){
     interText:$('#inter-text'), interNote:$('#inter-note'), btnEnd:$('#btn-end'), btnContinue:$('#btn-continue'), lnkBack:$('#lnk-back'),
     finalForm:$('#final-form'), finalDone:$('#final-done'), summary:$('#summary'), thumbs:$('#thumbs'),
     comment:$('#comment'), destNote:$('#dest-note'), btnSave:$('#btn-save'), fileName:$('#file-name'), saveStatus:$('#save-status'),
-    btnCopy:$('#btn-copy'), btnRetry:$('#btn-retry'), btnAgain:$('#btn-again'),
-    ghDetails:$('#gh-details'), ghOwner:$('#gh-owner'), ghRepo:$('#gh-repo'), ghPath:$('#gh-path'), ghToken:$('#gh-token'),
-    btnDemo:$('#btn-demo'), btnRestart:$('#btn-restart')
+    btnCopy:$('#btn-copy'), btnRetry:$('#btn-retry'), btnAgain:$('#btn-again'), btnDemo:$('#btn-demo'), btnRestart:$('#btn-restart')
   };
   cards=[...document.querySelectorAll('.card')].map((root,k)=>{
     const c={ root, ph:root.querySelector('.ph'), img:root.querySelector('img'), loupe:root.querySelector('.loupe'),
@@ -976,16 +872,15 @@ function bindUI(){
   el.lnkBack.addEventListener('click',e=>{ e.preventDefault(); show('survey'); showPair(); });
   el.btnSave.addEventListener('click',saveResults);
   el.btnCopy.addEventListener('click',()=>{ if(S.saved){ downloadFile(S.saved.filename,S.saved.json); toast('Копия скачана'); } });
-  el.btnRetry.addEventListener('click',retryUpload);
+  el.btnRetry.addEventListener('click',retrySend);
   el.btnAgain.addEventListener('click',()=>{ startSession(); toast('Новый опрос: порядок перемешан'); });
   el.btnRestart.addEventListener('click',()=>{ if(SRC){ startSession(); toast('Опрос перезапущен, пары перемешаны'); } });
   el.btnDemo.addEventListener('click',()=>{
-    SRC={mode:'demo',names:CFG.folders.slice(),lists:demoLists(),gh:SRC&&SRC.gh,note:'Демо-набор включён вручную'};
+    SRC={mode:'demo',names:CFG.folders.slice(),lists:demoLists(),note:'Демо-набор включён вручную'};
     SETS={}; SRC.names.forEach(n=>SETS[n]=filesToPairs(SRC.lists[n]||[]));
     setSrcChip(); startSession();
   });
   el.comment.addEventListener('input',()=>{ S.comment=el.comment.value; });
-
   window.addEventListener('wheel',e=>{
     if(!e.shiftKey || S.phase!=='survey') return;
     e.preventDefault();
@@ -995,7 +890,6 @@ function bindUI(){
     el.zoom.classList.remove('flash'); void el.zoom.offsetWidth; el.zoom.classList.add('flash');
     if(L.on) scheduleLoupe();
   },{passive:false});
-
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.ctrlKey||e.altKey) return;
     const t=e.target;
@@ -1007,18 +901,25 @@ function bindUI(){
     else if(e.key==='ArrowRight'){ if(!el.btnNext.disabled){ e.preventDefault(); next(); } }
     else if(e.key==='ArrowLeft'){ if(!el.btnBack.disabled){ e.preventDefault(); back(); } }
   });
-
   window.addEventListener('resize',()=>{ loupeSize(); if(L.on) scheduleLoupe(); });
   window.addEventListener('scroll',()=>{ if(L.on) scheduleLoupe(); },{passive:true});
+}
+function setSrcChip(){
+  const map={demo:'демо-набор',manifest:'photos.json',github:'GitHub API'};
+  el.chipSrc.textContent=map[SRC.mode]||SRC.mode;
+  el.chipSrc.classList.toggle('demo',SRC.mode==='demo');
+  let note=SRC.note||'';
+  SRC.names.forEach(n=>{ const s=SETS[n]; if(s) note+='\n'+n+': пар — '+s.pairs.length+(s.skipped?', без пары пропущено файлов — '+s.skipped:''); });
+  el.chipSrc.title=note;
 }
 
 /* ═══════════ запуск ═══════════ */
 async function init(){
-  bindUI(); loupeSize(); importHash();
+  bindUI(); loupeSize();
   const src=await loadSource();
   SRC=src; SETS={};
   src.names.forEach(n=>SETS[n]=filesToPairs(src.lists[n]||[]));
-  setSrcChip(); prefillSettings(src.gh);
+  setSrcChip();
   startSession();
 }
 init();
