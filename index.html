@@ -4,15 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>ФотоОпрос — выберите лучший кадр</title>
+<title>ФотоОпрос — сравнение изображений</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Ccircle cx='15' cy='15' r='13' fill='none' stroke='%230e7a6a' stroke-width='2.5'/%3E%3Ccircle cx='15' cy='15' r='5.5' fill='%230e7a6a'/%3E%3C/svg%3E">
 <!--
-  КАК ЗАПУСТИТЬ
-  1. Папки folder1/ и folder2/ рядом с index.html. Пары по именам: фото_диван_1.jpg + фото_диван_2.jpg.
-  2. Желательно создать photos.json со списком файлов (пример внизу страницы).
-     На *.github.io страница также умеет сама читать папки через GitHub API (публичный репозиторий).
-  3. Приёмник ответов: Google Таблица + Apps Script (код и шаги — в переписке).
-     URL веб-приложения впиши в CFG.receiverUrl ниже. Без приёмника результат просто скачивается файлом.
+  ВАЖНО: ниже в CFG.receiverUrl оставь свой рабочий URL веб-приложения Apps Script
+  (тот же, что уже настроен и пишет в таблицу). Он не меняется от этих правок.
+  Пары фото: folder1/ и folder2/ рядом с index.html, имена имя_1.jpg + имя_2.jpg,
+  список файлов — в photos.json (или авто-чтение через GitHub API на github.io).
 -->
 <style>
 :root{
@@ -29,27 +27,22 @@ html{scrollbar-width:thin;scrollbar-color:#cec7ba var(--bg)}
 ::-webkit-scrollbar-track{background:var(--bg)}
 ::-webkit-scrollbar-thumb{background:#cec7ba;border-radius:8px;border:2px solid var(--bg)}
 ::-webkit-scrollbar-thumb:hover{background:var(--accent)}
-body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
-a{color:var(--info)}
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
 h2:focus{outline:none}
 .serif{font-family:Georgia,"Times New Roman",serif}
-.top{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:9px 16px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px}
-.bt{font-family:Georgia,serif;font-size:19px;font-weight:700;line-height:1.1}
-.bs{font-size:11.5px;color:var(--muted)}
-.chips{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
-.chip{font-size:12px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--muted);white-space:nowrap}
-.chip.demo{background:var(--amber-soft);color:var(--amber);border-color:#e8d9bd}
-.iconbtn{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:17px;cursor:pointer;transition:.15s}
-.iconbtn:hover{color:var(--accent);border-color:var(--accent)}
-.progress{height:3px;background:var(--line)}
-.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
 main{flex:1;display:flex;flex-direction:column}
 .screen{animation:fadein .18s ease}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 .screen-center{flex:1;display:grid;place-items:center;padding:24px 16px}
-#screen-survey{padding:10px 16px 6px;display:flex;flex-direction:column;gap:8px}
-.stage{height:75vh;height:75svh;min-height:320px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+/* полоска прогресса — узкая, по центру, с отступом сверху */
+.progresswrap{display:flex;justify-content:center;padding:10px 16px 2px}
+.progress{width:min(340px,64vw);height:4px;background:var(--line);border-radius:999px;overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .25s}
+
+/* опрос */
+#screen-survey{padding:6px 16px 44px;display:flex;flex-direction:column;gap:8px}
+.stage{height:75vh;height:75svh;min-height:300px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .card{display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(35,30,20,.06);transition:border-color .15s,box-shadow .15s}
 .card.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent),0 2px 10px rgba(14,122,106,.18)}
 .ph{position:relative;flex:1;min-height:0;background:var(--ph-bg);overflow:hidden;user-select:none;-webkit-user-select:none}
@@ -62,163 +55,141 @@ main{flex:1;display:flex;flex-direction:column}
 .loupe{position:absolute;left:0;top:0;z-index:2;border-radius:50%;pointer-events:none;opacity:0;background-color:var(--ph-bg);background-repeat:no-repeat;border:3px solid rgba(255,255,255,.96);box-shadow:0 8px 26px rgba(20,18,12,.38),0 0 0 1px rgba(30,26,18,.3);transition:opacity .12s;will-change:transform}
 .loupe.on{opacity:1}
 .loupe::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.55)}
-.pick{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line);cursor:pointer;user-select:none}
-.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line);cursor:pointer;user-select:none}
+.pick input,.parity input{position:absolute;opacity:0;width:1px;height:1px}
 .box{width:22px;height:22px;border:2px solid #b6aea1;border-radius:6px;background:#fff;display:grid;place-items:center;color:#fff;font-size:14px;font-weight:800;flex:none;transition:.12s}
 .box::after{content:"✓";opacity:0;transform:scale(.5);transition:.12s}
-.pick input:checked + .box{background:var(--accent);border-color:var(--accent)}
-.pick input:checked + .box::after{opacity:1;transform:scale(1)}
-.pick input:focus-visible + .box{outline:2px solid var(--accent);outline-offset:2px}
-.fname{font-family:var(--mono);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
-.vtag{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:2px 8px;border-radius:999px;flex:none}
-.card.selected .vtag{background:var(--accent-soft);color:var(--accent-ink);border-color:transparent}
-.card.selected .fname{color:var(--accent-ink);font-weight:600}
-.navrow{display:flex;align-items:center;gap:12px;padding:4px 0 2px}
-.hint{flex:1;text-align:center;color:var(--muted);font-size:12.5px;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
-.zoomchip{font-family:var(--mono);font-size:12px;background:var(--amber-soft);color:var(--amber);border:1px solid #e8d9bd;padding:2px 9px;border-radius:999px}
-.zoomchip.flash{animation:zflash .35s ease}
-@keyframes zflash{0%{background:#efd9ac}100%{background:var(--amber-soft)}}
+input:checked + .box{background:var(--accent);border-color:var(--accent)}
+input:checked + .box::after{opacity:1;transform:scale(1)}
+input:focus-visible + .box{outline:2px solid var(--accent);outline-offset:2px}
+.pname{font-size:14px;font-weight:600;color:var(--ink)}
+.card.selected .pname{color:var(--accent-ink)}
+
+/* ряд управления: назад — паритет — далее */
+.navrow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:2px 0}
+.navrow .btn-ghost{justify-self:start}
+.navrow .btn-primary{justify-self:end}
+.parity{position:relative;justify-self:center;display:flex;align-items:center;gap:10px;padding:10px 16px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer;user-select:none;font-weight:600;font-size:14px;color:var(--ink);transition:.15s;white-space:nowrap}
+.parity:hover{border-color:var(--accent)}
+.parity.checked{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink);box-shadow:0 0 0 1px var(--accent)}
+
 .btn{font:inherit;font-weight:600;border-radius:12px;padding:10px 18px;cursor:pointer;border:1px solid transparent;transition:.15s;min-height:44px}
 .btn:active:not(:disabled){transform:translateY(1px)}
-.btn-primary{background:var(--accent);color:#fff;min-width:150px}
+.btn-primary{background:var(--accent);color:#fff;min-width:140px}
 .btn-primary:not(:disabled){box-shadow:0 2px 10px rgba(14,122,106,.35)}
 .btn-primary:hover:not(:disabled){background:var(--accent-ink)}
 .btn-primary:disabled{background:#d9d3c8;color:#a29a8c;cursor:not-allowed;box-shadow:none}
 .btn-primary.lit{animation:lit .45s ease}
 @keyframes lit{0%{box-shadow:0 0 0 0 rgba(14,122,106,.5)}100%{box-shadow:0 0 0 14px rgba(14,122,106,0)}}
-.btn-ghost{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.btn-ghost{background:#fff;border-color:var(--line);color:var(--ink)}
 .btn-ghost:hover:not(:disabled){border-color:var(--accent);color:var(--accent-ink)}
 .btn-ghost:disabled{opacity:.45;cursor:not-allowed}
-.btn.big{padding:12px 22px;font-size:15.5px}
-.btn:focus-visible,.iconbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:26px 30px;max-width:640px;width:100%;box-shadow:0 2px 14px rgba(35,30,20,.07)}
-.panel h2{font-size:28px;margin:0 0 8px}
-.panel p{margin:6px 0}
+.btn.big{padding:12px 24px;font-size:15.5px}
+.btn:focus-visible,.parity:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+
+/* подсказка — в самом низу экрана */
+.hintbar{position:fixed;left:0;right:0;bottom:8px;z-index:15;display:flex;justify-content:center;pointer-events:none}
+.hint{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;color:var(--muted);font-size:12.5px;background:rgba(253,252,250,.92);border:1px solid var(--line);border-radius:999px;padding:4px 14px;box-shadow:0 1px 6px rgba(35,30,20,.08)}
+.zoomchip{font-family:var(--mono);font-size:12px;background:var(--amber-soft);color:var(--amber);border:1px solid #e8d9bd;padding:1px 9px;border-radius:999px}
+.zoomchip.flash{animation:zflash .35s ease}
+@keyframes zflash{0%{background:#efd9ac}100%{background:var(--amber-soft)}}
+
+/* панели */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px 32px;max-width:600px;width:100%;box-shadow:0 2px 14px rgba(35,30,20,.07)}
+.panel h2{font-size:29px;margin:0 0 12px}
+.panel p{margin:10px 0}
 .muted{color:var(--muted)}
-.small{font-size:13px}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
-.opt{font-weight:400;font-size:12px;color:var(--muted)}
-.backlink{display:inline-block;margin-top:14px;font-size:13px;color:var(--muted);text-decoration:none;border-bottom:1px dashed var(--muted)}
+.row{display:flex;gap:14px;flex-wrap:wrap;margin-top:18px;align-items:center}
+.backlink{display:inline-block;margin-top:16px;font-size:13px;color:var(--muted);text-decoration:none;border-bottom:1px dashed var(--muted)}
 .backlink:hover{color:var(--accent-ink);border-color:var(--accent-ink)}
-.sumchips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
-.sumchips .chip{background:var(--accent-soft);color:var(--accent-ink);border-color:transparent}
-.tgroup{margin:10px 0}
-.tglabel{font-size:11.5px;color:var(--muted);font-family:var(--mono)}
-.trow{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
-.trow img{width:52px;height:52px;object-fit:cover;border-radius:8px;border:2px solid var(--accent);background:var(--ph-bg)}
-.lbl{display:block;font-size:13px;font-weight:600;margin:14px 0 6px}
-textarea{width:100%;min-height:86px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--ink)}
+textarea{width:100%;min-height:110px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;background:var(--bg);color:var(--ink);margin-top:6px}
 textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
-.dest{margin-top:10px}
-.dest.ok{color:var(--accent-ink)}
-.filechip{font-family:var(--mono);font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:inline-block;margin:6px 0 10px;word-break:break-all}
-.statusrow{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin:6px 0}
-.statusrow.ok{color:var(--accent-ink)}
-.statusrow.warn{color:var(--amber)}
-.statusrow.err{color:var(--danger)}
-.statusrow.info{color:var(--info)}
+.sendstatus{font-size:14px;font-weight:600}
+.sendstatus.ok{color:var(--accent-ink)}
+.sendstatus.err{color:var(--danger)}
+.sendstatus.warn{color:var(--amber)}
 code{font-family:var(--mono);font-size:12px;background:#efece5;border-radius:5px;padding:1px 5px}
-pre{font-family:var(--mono);font-size:12px;background:#efece5;border-radius:8px;padding:10px;overflow:auto;margin:8px 0}
-footer.page{padding:6px 16px 14px;color:var(--muted);font-size:12.5px}
-details.help summary{cursor:pointer}
-details.help summary:hover{color:var(--accent-ink)}
-details.help ol{margin:8px 0 4px;padding-left:20px}
-details.help li{margin:5px 0}
 .spin{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:rot 1s linear infinite;margin:0 auto 12px}
 @keyframes rot{to{transform:rotate(360deg)}}
-.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(8px);background:#26221b;color:#f7f4ee;padding:9px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:50;max-width:90vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:44px;transform:translateX(-50%) translateY(8px);background:#26221b;color:#f7f4ee;padding:9px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:50;max-width:90vw;text-align:center}
 .toast.on{opacity:1;transform:translateX(-50%)}
+
 @media(max-width:860px){
   .stage{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
-  .navrow{display:grid;grid-template-columns:1fr 1fr}
-  .hint{grid-column:1/-1;order:3}
-  .btn-primary{min-width:0}
-  .bs{display:none}
   .panel{padding:22px 18px}
 }
+@media(max-width:640px){
+  .navrow{grid-template-columns:1fr 1fr}
+  .parity{grid-column:1/-1;grid-row:1;white-space:normal;text-align:left}
+  .navrow .btn-ghost{grid-row:2;justify-self:stretch}
+  .navrow .btn-primary{grid-row:2;justify-self:stretch;min-width:0}
+  .hint .kbd{display:none}
+}
 @media(hover:none){.hint .mouse{display:none}}
-@media(max-width:560px){.hint .kbd{display:none}.chips{width:100%;margin-left:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 
-<header class="top">
-  <div class="brand">
-    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="none" stroke="#0e7a6a" stroke-width="2.5"/><path d="M15 2a13 13 0 0 1 0 26Z" fill="#0e7a6a" opacity=".14"/><circle cx="15" cy="15" r="5.5" fill="#0e7a6a"/><circle cx="15" cy="15" r="2" fill="#f4f2ee"/></svg>
-    <div><div class="bt">ФотоОпрос</div><div class="bs">выберите лучший кадр из пары</div></div>
-  </div>
-  <div class="chips" id="chips">
-    <span class="chip" id="chip-stage"></span>
-    <span class="chip" id="chip-folder"></span>
-    <span class="chip" id="chip-pair"></span>
-  </div>
-  <span class="chip" id="chip-src">…</span>
-  <button class="iconbtn" id="btn-restart" title="Начать заново (перемешать пары)">↺</button>
-</header>
-<div class="progress" role="progressbar" aria-label="Прогресс опроса" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progress"></i></div>
+<div class="progresswrap" id="progresswrap" hidden>
+  <div class="progress" id="progress" role="progressbar" aria-label="Прогресс опроса" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progressfill"></i></div>
+</div>
 
 <main>
   <section id="screen-loading" class="screen screen-center">
     <div style="text-align:center;color:var(--muted)"><div class="spin"></div>Загружаем фотографии…</div>
   </section>
 
+  <!-- начальная страница -->
+  <section id="screen-intro" class="screen screen-center" hidden>
+    <div class="panel">
+      <h2 class="serif" data-focus tabindex="-1">Привет!</h2>
+      <p>Мы проводим сравнительное исследование систем рендера изображений</p>
+      <p>Ваша задача — выбрать одно из изображений, которое вам сильнее импонирует. Если выбор неочевиден — можете выбрать вариант «не могу определиться».</p>
+      <div class="row"><button id="btn-start" class="btn btn-primary big">Начать</button></div>
+    </div>
+  </section>
+
+  <!-- опрос -->
   <section id="screen-survey" class="screen" hidden>
     <div class="stage" id="stage">
       <div class="card">
         <div class="ph"><img alt="" draggable="false"><div class="loupe" aria-hidden="true"></div><span class="badge" aria-hidden="true">✓</span></div>
-        <label class="pick"><input type="checkbox" aria-label="Выбрать левое фото"><span class="box" aria-hidden="true"></span><span class="fname"></span><span class="vtag"></span></label>
+        <label class="pick"><input type="checkbox" aria-label="Выбрать левое фото"><span class="box" aria-hidden="true"></span><span class="pname"></span></label>
       </div>
       <div class="card">
         <div class="ph"><img alt="" draggable="false"><div class="loupe" aria-hidden="true"></div><span class="badge" aria-hidden="true">✓</span></div>
-        <label class="pick"><input type="checkbox" aria-label="Выбрать правое фото"><span class="box" aria-hidden="true"></span><span class="fname"></span><span class="vtag"></span></label>
+        <label class="pick"><input type="checkbox" aria-label="Выбрать правое фото"><span class="box" aria-hidden="true"></span><span class="pname"></span></label>
       </div>
     </div>
     <div class="navrow">
       <button id="btn-back" class="btn btn-ghost">← Назад</button>
-      <div class="hint">
-        <span class="mouse">Лупа — наведите на фото · <b>Shift&nbsp;+&nbsp;колесо</b> — зум</span>
-        <span class="zoomchip" id="zoom" title="Приближение лупы (Shift + колесо мыши)">×1.50</span>
-        <span class="kbd">1 / 2 — выбор · Enter — далее</span>
-      </div>
+      <label class="parity" id="parity"><input type="checkbox" id="parity-cb" aria-label="Не могу определиться"><span class="box" aria-hidden="true"></span><span>не могу определиться</span></label>
       <button id="btn-next" class="btn btn-primary" disabled>Далее →</button>
     </div>
   </section>
 
+  <!-- между этапами -->
   <section id="screen-interlude" class="screen screen-center" hidden>
     <div class="panel">
-      <h2 class="serif" data-focus tabindex="-1">Спасибо!</h2>
-      <p id="inter-text"></p>
+      <h2 class="serif" data-focus tabindex="-1">Первый этап завершён!</h2>
+      <p>Спасибо за прохождение первого этапа опроса! Вторая часть является необязательной, но Вы очень поможете с ВКР, если пройдёте и её тоже</p>
       <div class="row">
-        <button id="btn-end" class="btn btn-primary big">Закончить опрос</button>
-        <button id="btn-continue" class="btn btn-ghost big">Продолжить — вторая папка <span class="opt">(необязательно)</span></button>
+        <button id="btn-continue" class="btn btn-primary big">Продолжить</button>
+        <button id="btn-end" class="btn btn-ghost big">Завершить опрос</button>
       </div>
-      <p class="small muted" id="inter-note"></p>
       <a href="#" id="lnk-back" class="backlink">← вернуться к парам</a>
     </div>
   </section>
 
+  <!-- финал: только благодарность, комментарий, кнопка -->
   <section id="screen-final" class="screen screen-center" hidden>
     <div class="panel">
-      <div id="final-form">
-        <h2 class="serif" data-focus tabindex="-1">Спасибо за участие!</h2>
-        <p class="muted">Ниже — ваш выбор. Добавьте комментарий, если хочется, и отправьте результат.</p>
-        <div id="summary" class="sumchips"></div>
-        <div id="thumbs"></div>
-        <label class="lbl" for="comment">Комментарий (необязательно)</label>
-        <textarea id="comment" maxlength="2000" placeholder="Впечатления, критерии выбора, замечания к фото…"></textarea>
-        <div class="dest small muted" id="dest-note"></div>
-        <div class="row"><button id="btn-save" class="btn btn-primary big">Отправить результат</button></div>
-      </div>
-      <div id="final-done" hidden>
-        <h2 class="serif" data-focus tabindex="-1">Готово — спасибо!</h2>
-        <div class="filechip" id="file-name"></div>
-        <div id="save-status"></div>
-        <div class="row">
-          <button id="btn-copy" class="btn btn-ghost">Скачать копию</button>
-          <button id="btn-retry" class="btn btn-ghost" hidden>Отправить ещё раз</button>
-          <button id="btn-again" class="btn btn-primary">Пройти ещё раз</button>
-        </div>
+      <h2 class="serif" data-focus tabindex="-1">Спасибо за участие!</h2>
+      <textarea id="comment" maxlength="2000" placeholder="Комментарий (необязательно)"></textarea>
+      <div class="row">
+        <button id="btn-send" class="btn btn-primary big">Отправить</button>
+        <span class="sendstatus" id="sendstatus" role="status" aria-live="polite"></span>
       </div>
     </div>
   </section>
@@ -226,26 +197,19 @@ details.help li{margin:5px 0}
   <section id="screen-empty" class="screen screen-center" hidden>
     <div class="panel">
       <h2 class="serif" data-focus tabindex="-1">Фотографии не найдены</h2>
-      <p>Положите рядом с этой страницей папки <code>folder1</code> и <code>folder2</code> с парами <code>имя_1.jpg</code> / <code>имя_2.jpg</code> и создайте <code>photos.json</code> (пример — в подсказке внизу страницы). А пока можно посмотреть, как всё работает, на встроенном демо-наборе.</p>
+      <p>Положите рядом с этой страницей папки <code>folder1</code> и <code>folder2</code> с парами <code>имя_1.jpg</code> / <code>имя_2.jpg</code> и создайте <code>photos.json</code>. А пока можно посмотреть, как всё работает, на встроенном демо-наборе.</p>
       <div class="row"><button id="btn-demo" class="btn btn-primary big">Открыть демо-набор</button></div>
     </div>
   </section>
 </main>
 
-<footer class="page">
-  <details class="help">
-    <summary>Как подключить свои фото и приёмник ответов</summary>
-    <ol>
-      <li>Папки <code>folder1/</code> и <code>folder2/</code> — рядом с <code>index.html</code>. Имена папок можно поменять в <code>CFG</code> в начале кода или задать ключами в <code>photos.json</code>.</li>
-      <li>Пары по именам: <code>фото_диван_1.jpg</code> + <code>фото_диван_2.jpg</code>. Порядок пар и сторона фото — случайные. Файлы без пары пропускаются.</li>
-      <li>Создайте рядом <code>photos.json</code>:
-<pre>{ "folder1": ["фото_1.jpg","фото_2.jpg","фото_диван_1.jpg","фото_диван_2.jpg"],
-  "folder2": ["фото_сад_1.jpg","фото_сад_2.jpg"] }</pre>
-        На <code>*.github.io</code> страница также умеет сама читать папки через GitHub API (публичный репозиторий).</li>
-      <li>Ответы уходят в Google Таблицу через Apps Script: URL веб-приложения вписывается в <code>CFG.receiverUrl</code>. Если приёмник не настроен или отправка не удалась — JSON скачивается на устройство, ничего не теряется.</li>
-    </ol>
-  </details>
-</footer>
+<div class="hintbar" id="hintbar" hidden>
+  <div class="hint">
+    <span class="mouse">Приближение — наведите на фото · колесо мыши — масштаб</span>
+    <span class="zoomchip" id="zoom" title="Приближение (колесо мыши над фото)">×1.50</span>
+    <span class="kbd">1 / 2 — выбор · Enter — далее</span>
+  </div>
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <noscript><p style="padding:20px">Для опроса нужен включённый JavaScript.</p></noscript>
@@ -256,10 +220,11 @@ details.help li{margin:5px 0}
 const CFG = {
   folders: ['folder1','folder2'],
   manifest: 'photos.json',
-  receiverUrl: 'https://script.google.com/macros/s/AKfycbweeg87f_dbkIyy1HUcTnAcgGolYnO3F60DzB0jDI6v3q_QOUMVL6aTSD0cRQUagpRQag/exec',   // ← ВПИШИ СЮДА URL веб-приложения Apps Script (https://script.google.com/macros/s/…/exec)
-  zoom: { min:1.25, max:2, step:0.05, def:1.5 },
-  loupeFrac: 0.20
+  receiverUrl: 'https://script.google.com/macros/s/AKfycbweeg87f_dbkIyy1HUcTnAcgGolYnO3F60DzB0jDI6v3q_QOUMVL6aTSD0cRQUagpRQag/exec',   // ← ОСТАВЬ ЗДЕСЬ СВОЙ РАБОЧИЙ URL Apps Script (https://script.google.com/macros/s/…/exec)
+  zoom: { min:1.25, max:3, step:0.25, def:1.5 },
+  loupeFrac: 0.30    // диаметр круга приближения ≈ 30% меньшей стороны экрана
 };
+const PARITY = 0;    // sentinel для «не могу определиться» → в JSON пишется «паритет»
 
 /* ═══════════ утилиты ═══════════ */
 const $ = s => document.querySelector(s);
@@ -519,7 +484,7 @@ async function loadSource(){
       if(names.length){
         const lists={};
         names.forEach(n=>{ lists[n]=obj[n].filter(x=>typeof x==='string').map(nm=>({name:nm, src:n+'/'+nm.split('/').map(encodeURIComponent).join('/')})); });
-        return {mode:'manifest', names, lists, note:'Список файлов из photos.json'};
+        return {mode:'manifest', names, lists};
       }
     }
   }catch(e){}
@@ -530,12 +495,12 @@ async function loadSource(){
         const a=await listFolder(c, CFG.folders[0]);
         if(a){
           const b=(await listFolder(c, CFG.folders[1]))||[];
-          return {mode:'github', names:CFG.folders.slice(), lists:{[CFG.folders[0]]:a,[CFG.folders[1]]:b}, note:'Папки прочитаны через GitHub API: '+c.owner+'/'+c.repo};
+          return {mode:'github', names:CFG.folders.slice(), lists:{[CFG.folders[0]]:a,[CFG.folders[1]]:b}};
         }
       }catch(e){}
     }
   }
-  return {mode:'demo', names:CFG.folders.slice(), lists:demoLists(), note:'Демо-набор: папки с фото не найдены. Подключите свои — подсказка внизу страницы.'};
+  return {mode:'demo', names:CFG.folders.slice(), lists:demoLists()};
 }
 function filesToPairs(files){
   const map=new Map();
@@ -555,17 +520,17 @@ function filesToPairs(files){
 
 /* ═══════════ состояние ═══════════ */
 let SRC=null, SETS={};
-const S={ phase:'loading', rounds:[], r:0, i:0, zoom:CFG.zoom.def, comment:'', saved:null, saving:false };
+const S={ phase:'loading', rounds:[], r:0, i:0, zoom:CFG.zoom.def, comment:'', sending:false, sent:false };
 const screens={};
 let cards=[], el={};
 const preloaded=new Set();
 
 function startSession(){
   const names=shuffle(SRC.names).filter(n=>SETS[n] && SETS[n].pairs.length);
-  S.saved=null; S.saving=false; S.comment='';
+  S.sent=false; S.sending=false; S.comment='';
   el.comment.value=''; el.comment.disabled=false;
-  el.btnSave.disabled=false;
-  el.finalDone.hidden=true; el.finalForm.hidden=false;
+  el.btnSend.disabled=false; el.btnSend.textContent='Отправить';
+  el.sendStatus.textContent=''; el.sendStatus.className='sendstatus';
   S.zoom=CFG.zoom.def; el.zoom.textContent='×'+S.zoom.toFixed(2);
   if(!names.length){ show('empty'); return; }
   S.rounds=names.map(n=>{
@@ -580,9 +545,9 @@ function startSession(){
 function show(p){
   S.phase=p;
   for(const k in screens) screens[k].hidden = (k!==p);
-  el.chips.style.display = p==='survey' ? '' : 'none';
+  el.progresswrap.hidden = p!=='survey';
+  el.hintbar.hidden = p!=='survey';
   if(p!=='survey') hideLoupe();
-  if(p==='final') el.progress.style.width='100%';
   const h=screens[p].querySelector('[data-focus]');
   if(h) h.focus({preventScroll:true});
   window.scrollTo(0,0);
@@ -590,21 +555,22 @@ function show(p){
 function showPair(){
   const rd=S.rounds[S.r];
   if(!rd || !rd.pairs.length){ show('empty'); return; }
-  const p=rd.pairs[S.i];
+  const p=rd.pairs[S.i], a=rd.answers[S.i];
   cards.forEach((c,k)=>{
     const v=p.order[k], f=p.files[v];
-    c.cb.checked = rd.answers[S.i]===v;
-    c.root.classList.toggle('selected', c.cb.checked);
-    c.name.textContent=f.name; c.name.title=f.name;
-    c.tag.textContent='вариант '+v;
-    c.img.alt=f.name;
+    c.cb.checked = a===v;
+    c.root.classList.toggle('selected', a===v);
+    c.name.textContent='вариант '+v;
+    c.img.alt='вариант '+v;
     if(c.img.dataset.src!==f.src){
       c.img.dataset.src=f.src; c.nat=null;
       c.ph.classList.add('loading');
       c.img.src=f.src;
     }
   });
-  hideLoupe(); syncNav(); syncHeader(); preloadNext();
+  el.parityCb.checked = a===PARITY;
+  el.parity.classList.toggle('checked', a===PARITY);
+  hideLoupe(); syncNav(); syncProgress(); preloadNext();
 }
 function syncNav(){
   const rd=S.rounds[S.r], last=S.i===rd.pairs.length-1;
@@ -616,23 +582,27 @@ function syncNav(){
     el.btnNext.classList.remove('lit'); void el.btnNext.offsetWidth; el.btnNext.classList.add('lit');
   }
 }
-function syncHeader(){
-  const rd=S.rounds[S.r];
-  el.chipStage.textContent='Этап '+(S.r+1)+' / '+S.rounds.length;
-  el.chipFolder.textContent=rd.folder;
-  el.chipPair.textContent='Пара '+(S.i+1)+' / '+rd.pairs.length;
-  el.chipPair.title='Пара: '+rd.pairs[S.i].base;
+function syncProgress(){
   let done=0,total=0;
   S.rounds.forEach(r=>{ total+=r.pairs.length; done+=r.answers.filter(a=>a!=null).length; });
   const pct=total?Math.round(done/total*100):0;
-  el.progress.style.width=pct+'%';
-  el.progress.parentNode.setAttribute('aria-valuenow',pct);
+  el.progressfill.style.width=pct+'%';
+  el.progress.setAttribute('aria-valuenow',pct);
+}
+function markChoice(){
+  const rd=S.rounds[S.r], a=rd.answers[S.i], p=rd.pairs[S.i];
+  cards.forEach((c,k)=>{ const on=a===p.order[k]; c.cb.checked=on; c.root.classList.toggle('selected',on); });
+  el.parityCb.checked = a===PARITY;
+  el.parity.classList.toggle('checked', a===PARITY);
+  syncNav(); syncProgress();
 }
 function select(k){
-  const rd=S.rounds[S.r], v=rd.pairs[S.i].order[k];
-  rd.answers[S.i]=v;
-  cards.forEach((c,j)=>{ c.cb.checked = j===k; c.root.classList.toggle('selected', j===k); });
-  syncNav(); syncHeader();
+  S.rounds[S.r].answers[S.i]=S.rounds[S.r].pairs[S.i].order[k];
+  markChoice();
+}
+function setParity(on){
+  S.rounds[S.r].answers[S.i]= on ? PARITY : null;
+  markChoice();
 }
 function next(){
   const rd=S.rounds[S.r];
@@ -663,10 +633,10 @@ function preloadNext(){
   [1,2].forEach(v=>{ const s=p.files[v].src; if(!preloaded.has(s)){ preloaded.add(s); const im=new Image(); im.src=s; } });
 }
 
-/* ═══════════ лупа ═══════════ */
+/* ═══════════ приближение (синхронное на обоих фото) ═══════════ */
 const L={ d:200, on:false, nx:.5, ny:.5, raf:0 };
 function loupeSize(){
-  L.d=Math.max(110, Math.round(CFG.loupeFrac*Math.min(window.innerWidth, window.innerHeight)));
+  L.d=Math.max(140, Math.round(CFG.loupeFrac*Math.min(window.innerWidth, window.innerHeight)));
   cards.forEach(c=>{ c.loupe.style.width=c.loupe.style.height=L.d+'px'; });
 }
 function loupePos(e,c){
@@ -696,35 +666,20 @@ function drawLoupe(){
   });
 }
 function hideLoupe(){ L.on=false; cards.forEach(c=>c.loupe.classList.remove('on')); }
+function zoomBy(dir){
+  S.zoom=clamp(+(S.zoom+dir*CFG.zoom.step).toFixed(2),CFG.zoom.min,CFG.zoom.max);
+  el.zoom.textContent='×'+S.zoom.toFixed(2);
+  el.zoom.classList.remove('flash'); void el.zoom.offsetWidth; el.zoom.classList.add('flash');
+  if(L.on) scheduleLoupe();
+}
 
 /* ═══════════ пауза и финал ═══════════ */
-function showInterlude(){
-  const rd=S.rounds[0], second=S.rounds[1];
-  el.interText.textContent='Все '+rd.pairs.length+' пар из папки «'+rd.folder+'» пройдены. Можно закончить — или, если есть настроение, сравнить ещё '+second.pairs.length+' пар из папки «'+second.folder+'».';
-  el.interNote.textContent='Продолжение необязательно: результат уже можно сохранить.';
-  show('interlude');
-}
+function showInterlude(){ show('interlude'); }
 function openFinal(){
-  buildSummary();
-  el.finalForm.hidden=false; el.finalDone.hidden=true;
-  updateReceiverNote();
+  el.btnSend.disabled=false; el.btnSend.textContent='Отправить';
+  el.sendStatus.textContent=''; el.sendStatus.className='sendstatus';
+  S.sent=false;
   show('final');
-}
-function buildSummary(){
-  const rounds=S.rounds.slice(0,S.r+1);
-  let total=0; rounds.forEach(r=>total+=r.pairs.length);
-  let chips='<span class="chip">Пар пройдено: '+total+'</span>';
-  rounds.forEach(r=>{ chips+='<span class="chip">'+esc(r.folder)+': '+r.pairs.length+'</span>'; });
-  chips+='<span class="chip">Этапов: '+rounds.length+'</span>';
-  el.summary.innerHTML=chips;
-  let th='';
-  rounds.forEach(r=>{
-    th+='<div class="tgroup"><span class="tglabel">'+esc(r.folder)+'</span><div class="trow">';
-    r.pairs.forEach((p,i)=>{ const v=r.answers[i]||p.order[0]; const f=p.files[v];
-      th+='<img src="'+esc(f.src)+'" alt="'+esc(f.name)+'" title="'+esc(r.folder+'/'+f.name)+'" draggable="false">'; });
-    th+='</div></div>';
-  });
-  el.thumbs.innerHTML=th;
 }
 
 /* ═══════════ результат и отправка ═══════════ */
@@ -738,10 +693,17 @@ function buildResult(){
   const answers=[], selected=[];
   rounds.forEach(r=>{
     r.pairs.forEach((p,i)=>{
-      const v=r.answers[i], f=p.files[v];
-      selected.push(r.folder+'/'+f.name);
-      answers.push({folder:r.folder, pair:p.base, selected:f.name, selected_variant:v,
-        left:p.files[p.order[0]].name, right:p.files[p.order[1]].name});
+      const v=r.answers[i];
+      if(v===PARITY){
+        selected.push('паритет');
+        answers.push({folder:r.folder, pair:p.base, selected:'паритет', selected_variant:null,
+          left:p.files[p.order[0]].name, right:p.files[p.order[1]].name});
+      }else{
+        const f=p.files[v];
+        selected.push(r.folder+'/'+f.name);
+        answers.push({folder:r.folder, pair:p.base, selected:f.name, selected_variant:v,
+          left:p.files[p.order[0]].name, right:p.files[p.order[1]].name});
+      }
     });
   });
   const payload={
@@ -765,8 +727,6 @@ async function sendToReceiver(payload){
   const url=(CFG.receiverUrl||'').trim();
   if(!url) return {ok:false, msg:'приёмник не настроен'};
   try{
-    // Content-Type не задаём: тело — строка (text/plain), это «простой» запрос без CORS-preflight,
-    // Apps Script такой принимает. Ответ читается после редиректа на googleusercontent.
     const r=await fetchT(url,{method:'POST', body:JSON.stringify(payload)},20000);
     if(!r.ok) return {ok:false, msg:'HTTP '+r.status};
     const j=await r.json().catch(()=>null);
@@ -774,72 +734,41 @@ async function sendToReceiver(payload){
     return {ok:false, msg:(j&&j.error)||'неожиданный ответ приёмника'};
   }catch(e){ return {ok:false, msg:'сеть недоступна или запрос прерван'}; }
 }
-async function saveResults(){
-  if(S.saving||S.saved) return;
+async function sendResults(){
+  if(S.sending||S.sent) return;
   S.comment=el.comment.value.trim();
-  S.saving=true; el.btnSave.disabled=true; el.btnSave.textContent='Отправляем…';
+  S.sending=true; el.btnSend.disabled=true; el.btnSend.textContent='Отправляем…';
+  el.sendStatus.textContent=''; el.sendStatus.className='sendstatus';
   const {filename,json,payload}=buildResult();
-  const sent=await sendToReceiver(payload);
-  let downloaded=false;
-  if(!sent.ok){ downloadFile(filename,json); downloaded=true; }
-  S.saved={filename,json,payload,sent,downloaded};
-  S.saving=false;
-  renderDone();
-  toast(sent.ok?'Ответ отправлен ✓':'Не отправилось — файл скачан');
-}
-function renderDone(){
-  const sv=S.saved, configured=!!(CFG.receiverUrl||'').trim();
-  el.finalForm.hidden=true; el.finalDone.hidden=false;
-  el.fileName.textContent=sv.filename;
-  let rows='';
-  if(sv.sent.ok){
-    rows+='<div class="statusrow ok"><span>✓</span><span>Ответ отправлен организатору. Спасибо!</span></div>';
-  }else if(configured){
-    rows+='<div class="statusrow err"><span>⚠</span><span>Не отправилось: '+esc(sv.sent.msg)+'</span></div>';
-    rows+='<div class="statusrow info"><span>↓</span><span>Файл скачан на устройство — пришлите его организатору или нажмите «Отправить ещё раз».</span></div>';
+  const res=await sendToReceiver(payload);
+  S.sending=false;
+  if(res.ok){
+    S.sent=true;
+    el.btnSend.textContent='Отправлено';
+    el.comment.disabled=true;
+    el.sendStatus.className='sendstatus ok';
+    el.sendStatus.textContent='✓ Ответ отправлен. Спасибо!';
   }else{
-    rows+='<div class="statusrow info"><span>↓</span><span>Приёмник не настроен — JSON скачан на устройство.</span></div>';
-  }
-  el.saveStatus.innerHTML=rows;
-  el.btnRetry.hidden=!(configured && !sv.sent.ok);
-  const h=el.finalDone.querySelector('[data-focus]'); if(h) h.focus({preventScroll:true});
-}
-async function retrySend(){
-  if(!S.saved||S.saving) return;
-  S.saving=true; el.btnRetry.disabled=true; el.btnRetry.textContent='Отправляем…';
-  const sent=await sendToReceiver(S.saved.payload);
-  S.saved.sent=sent; S.saving=false;
-  el.btnRetry.disabled=false; el.btnRetry.textContent='Отправить ещё раз';
-  renderDone();
-  toast(sent.ok?'Ответ отправлен ✓':'Не отправилось: '+sent.msg);
-}
-function updateReceiverNote(){
-  const configured=!!(CFG.receiverUrl||'').trim();
-  if(configured){
-    el.destNote.className='dest small ok';
-    el.destNote.textContent='Ответ будет отправлен организатору автоматически.';
-    el.btnSave.textContent='Отправить результат';
-  }else{
-    el.destNote.className='dest small muted';
-    el.destNote.textContent='Приёмник не настроен (CFG.receiverUrl) — результат скачается файлом на устройство.';
-    el.btnSave.textContent='Сохранить результат (JSON)';
+    downloadFile(filename,json);
+    el.btnSend.disabled=false; el.btnSend.textContent='Отправить';
+    el.sendStatus.className='sendstatus err';
+    el.sendStatus.textContent='⚠ Не отправилось — файл скачан. Попробуйте ещё раз.';
   }
 }
 
 /* ═══════════ привязка событий ═══════════ */
 function bindUI(){
-  ['screen-loading','screen-survey','screen-interlude','screen-final','screen-empty'].forEach(id=>{ screens[id.replace('screen-','')]=$('#'+id); });
-  el={...el,
-    chips:$('#chips'), chipStage:$('#chip-stage'), chipFolder:$('#chip-folder'), chipPair:$('#chip-pair'), chipSrc:$('#chip-src'),
-    progress:$('#progress'), btnBack:$('#btn-back'), btnNext:$('#btn-next'), zoom:$('#zoom'),
-    interText:$('#inter-text'), interNote:$('#inter-note'), btnEnd:$('#btn-end'), btnContinue:$('#btn-continue'), lnkBack:$('#lnk-back'),
-    finalForm:$('#final-form'), finalDone:$('#final-done'), summary:$('#summary'), thumbs:$('#thumbs'),
-    comment:$('#comment'), destNote:$('#dest-note'), btnSave:$('#btn-save'), fileName:$('#file-name'), saveStatus:$('#save-status'),
-    btnCopy:$('#btn-copy'), btnRetry:$('#btn-retry'), btnAgain:$('#btn-again'), btnDemo:$('#btn-demo'), btnRestart:$('#btn-restart')
+  ['screen-loading','screen-intro','screen-survey','screen-interlude','screen-final','screen-empty'].forEach(id=>{ screens[id.replace('screen-','')]=$('#'+id); });
+  el={
+    progresswrap:$('#progresswrap'), progress:$('#progress'), progressfill:$('#progressfill'), hintbar:$('#hintbar'), zoom:$('#zoom'),
+    btnStart:$('#btn-start'), btnBack:$('#btn-back'), btnNext:$('#btn-next'),
+    parity:$('#parity'), parityCb:$('#parity-cb'),
+    btnContinue:$('#btn-continue'), btnEnd:$('#btn-end'), lnkBack:$('#lnk-back'),
+    comment:$('#comment'), btnSend:$('#btn-send'), sendStatus:$('#sendstatus'), btnDemo:$('#btn-demo')
   };
   cards=[...document.querySelectorAll('.card')].map((root,k)=>{
     const c={ root, ph:root.querySelector('.ph'), img:root.querySelector('img'), loupe:root.querySelector('.loupe'),
-      cb:root.querySelector('input'), name:root.querySelector('.fname'), tag:root.querySelector('.vtag'), nat:null };
+      cb:root.querySelector('input'), name:root.querySelector('.pname'), nat:null };
     c.img.addEventListener('load',()=>{
       c.nat={w:c.img.naturalWidth||1,h:c.img.naturalHeight||1};
       c.ph.classList.remove('loading');
@@ -850,67 +779,52 @@ function bindUI(){
       if(S.phase!=='survey') return;
       const rd=S.rounds[S.r]; if(!rd) return;
       const p=rd.pairs[S.i]; if(!p) return;
-      const expected=p.files[p.order[k]].src;
-      if(c.img.dataset.src!==expected) return;
+      if(c.img.dataset.src!==p.files[p.order[k]].src) return;
       dropCurrentPair();
     });
     c.cb.addEventListener('change',()=>{
-      const rd=S.rounds[S.r];
       if(c.cb.checked) select(k);
-      else { rd.answers[S.i]=null; c.root.classList.remove('selected'); syncNav(); syncHeader(); }
+      else { S.rounds[S.r].answers[S.i]=null; markChoice(); }
     });
     c.ph.addEventListener('click',()=>select(k));
     c.ph.addEventListener('pointerenter',e=>loupeMove(e,c));
     c.ph.addEventListener('pointermove',e=>loupeMove(e,c));
     c.ph.addEventListener('pointerleave',()=>hideLoupe());
+    c.ph.addEventListener('wheel',e=>{
+      e.preventDefault();
+      zoomBy((e.deltaY||e.deltaX)<0?1:-1);
+    },{passive:false});
     return c;
   });
+  el.btnStart.addEventListener('click',startSession);
   el.btnNext.addEventListener('click',next);
   el.btnBack.addEventListener('click',back);
+  el.parityCb.addEventListener('change',()=>setParity(el.parityCb.checked));
   el.btnContinue.addEventListener('click',()=>{ S.r=1; S.i=0; show('survey'); showPair(); });
   el.btnEnd.addEventListener('click',openFinal);
   el.lnkBack.addEventListener('click',e=>{ e.preventDefault(); show('survey'); showPair(); });
-  el.btnSave.addEventListener('click',saveResults);
-  el.btnCopy.addEventListener('click',()=>{ if(S.saved){ downloadFile(S.saved.filename,S.saved.json); toast('Копия скачана'); } });
-  el.btnRetry.addEventListener('click',retrySend);
-  el.btnAgain.addEventListener('click',()=>{ startSession(); toast('Новый опрос: порядок перемешан'); });
-  el.btnRestart.addEventListener('click',()=>{ if(SRC){ startSession(); toast('Опрос перезапущен, пары перемешаны'); } });
+  el.btnSend.addEventListener('click',sendResults);
   el.btnDemo.addEventListener('click',()=>{
-    SRC={mode:'demo',names:CFG.folders.slice(),lists:demoLists(),note:'Демо-набор включён вручную'};
+    SRC={mode:'demo',names:CFG.folders.slice(),lists:demoLists()};
     SETS={}; SRC.names.forEach(n=>SETS[n]=filesToPairs(SRC.lists[n]||[]));
-    setSrcChip(); startSession();
+    show('intro');
   });
   el.comment.addEventListener('input',()=>{ S.comment=el.comment.value; });
-  window.addEventListener('wheel',e=>{
-    if(!e.shiftKey || S.phase!=='survey') return;
-    e.preventDefault();
-    const d=(e.deltaY||e.deltaX)<0?1:-1;
-    S.zoom=clamp(+(S.zoom+d*CFG.zoom.step).toFixed(2),CFG.zoom.min,CFG.zoom.max);
-    el.zoom.textContent='×'+S.zoom.toFixed(2);
-    el.zoom.classList.remove('flash'); void el.zoom.offsetWidth; el.zoom.classList.add('flash');
-    if(L.on) scheduleLoupe();
-  },{passive:false});
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.ctrlKey||e.altKey) return;
     const t=e.target;
     if(t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable)) return;
+    if(S.phase==='intro' && e.key==='Enter'){ startSession(); return; }
     if(S.phase!=='survey') return;
-    if(e.key==='1'){ select(0); }
-    else if(e.key==='2'){ select(1); }
+    if(e.key==='1') select(0);
+    else if(e.key==='2') select(1);
+    else if(e.key==='3') setParity(true);
     else if(e.key==='Enter'){ if(t&&t.closest&&t.closest('button,a,label')) return; if(!el.btnNext.disabled){ e.preventDefault(); next(); } }
     else if(e.key==='ArrowRight'){ if(!el.btnNext.disabled){ e.preventDefault(); next(); } }
     else if(e.key==='ArrowLeft'){ if(!el.btnBack.disabled){ e.preventDefault(); back(); } }
   });
   window.addEventListener('resize',()=>{ loupeSize(); if(L.on) scheduleLoupe(); });
   window.addEventListener('scroll',()=>{ if(L.on) scheduleLoupe(); },{passive:true});
-}
-function setSrcChip(){
-  const map={demo:'демо-набор',manifest:'photos.json',github:'GitHub API'};
-  el.chipSrc.textContent=map[SRC.mode]||SRC.mode;
-  el.chipSrc.classList.toggle('demo',SRC.mode==='demo');
-  let note=SRC.note||'';
-  SRC.names.forEach(n=>{ const s=SETS[n]; if(s) note+='\n'+n+': пар — '+s.pairs.length+(s.skipped?', без пары пропущено файлов — '+s.skipped:''); });
-  el.chipSrc.title=note;
 }
 
 /* ═══════════ запуск ═══════════ */
@@ -919,8 +833,8 @@ async function init(){
   const src=await loadSource();
   SRC=src; SETS={};
   src.names.forEach(n=>SETS[n]=filesToPairs(src.lists[n]||[]));
-  setSrcChip();
-  startSession();
+  if(SRC.names.some(n=>SETS[n] && SETS[n].pairs.length)) show('intro');
+  else show('empty');
 }
 init();
 </script>
